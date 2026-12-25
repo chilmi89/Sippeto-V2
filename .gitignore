@@ -44,3 +44,4 @@
 /minio-data/
 *.sql
 backup.sql
+/backup/

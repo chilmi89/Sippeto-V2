@@ -17,7 +17,8 @@ import {
   X,
   ChevronDown,
   ChevronRight,
-  Package
+  Package,
+  Database
 } from "lucide-react";
 
 const navItems = [
@@ -54,6 +55,7 @@ const navItems = [
     ]
   },
 
+  { icon: Database, label: "Database", href: "/backend/admin/database" },
   { icon: FileText, label: "Laporan Pendapatan", href: "/backend/admin/reports" },
   { icon: ShieldAlert, label: "Pusat Keamanan", href: "/backend/admin/security" },
   { icon: Settings, label: "Pengaturan", href: "/backend/admin/settings" },

@@ -52,6 +52,8 @@ const nextConfig: NextConfig = {
       { source: "/api/backend/stocks",   destination: `${BACKEND_API_URL}/stocks` },
       { source: "/api/backend/admin/dashboard/stats", destination: `${BACKEND_API_URL}/admin/dashboard/stats` },
       { source: "/api/backend/admin/tenant", destination: `${BACKEND_API_URL}/admin/tenant` },
+      { source: "/api/backend/admin/database", destination: `${BACKEND_API_URL}/admin/database` },
+      { source: "/api/backend/admin/database/:path*", destination: `${BACKEND_API_URL}/admin/database/:path*` },
       { source: "/api/backend/kategori", destination: `${BACKEND_API_URL}/kategori` },
       { source: "/api/backend/payment_kategori", destination: `${BACKEND_API_URL}/payment_kategori` },
       { source: "/api/backend/tenant-umkm", destination: `${BACKEND_API_URL}/tenant-umkm` },
