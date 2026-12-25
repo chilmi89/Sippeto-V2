@@ -238,7 +238,8 @@ func (s *databaseBrowserService) GetTableRows(ctx context.Context, table string,
 	}, nil
 }
 
-// BuildExcel menghasilkan satu workbook: Ringkasan, Relasi, dan satu sheet per tabel.
+// BuildExcel menghasilkan workbook standar tanpa styling: satu sheet per tabel.
+// Baris 1 = nama kolom, baris 2 = tipe & batasan kolom, baris 3+ = data.
 func (s *databaseBrowserService) BuildExcel(ctx context.Context, onlyTable string, mask bool) (*excelize.File, error) {
 	meta, err := s.GetTables(ctx)
 	if err != nil {
@@ -261,132 +262,17 @@ func (s *databaseBrowserService) BuildExcel(ctx context.Context, onlyTable strin
 	}
 
 	f := excelize.NewFile()
-	titleStyle, err := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Size: 14, Color: "#FFFFFF"},
-		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"#030037"}},
-		Alignment: &excelize.Alignment{Vertical: "center"},
-	})
-	if err != nil {
-		return nil, err
-	}
-	headerStyle, err := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "#FFFFFF"},
-		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"#3C39D6"}},
-		Alignment: &excelize.Alignment{Vertical: "center"},
-	})
-	if err != nil {
-		return nil, err
-	}
-	typeStyle, err := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Bold: true, Size: 9, Color: "#3730A3"},
-		Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"#EEF0FF"}},
-	})
-	if err != nil {
-		return nil, err
-	}
-	linkStyle, err := f.NewStyle(&excelize.Style{
-		Font: &excelize.Font{Color: "#0563C1", Underline: "single"},
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	summarySheet := "Ringkasan"
-	f.SetSheetName("Sheet1", summarySheet)
-	f.SetCellValue(summarySheet, "A1", fmt.Sprintf("SiPetto — Ekspor Database (%d tabel, %d kolom, %d baris)", len(tables), countColumns(tables), countRows(tables)))
-	f.MergeCell(summarySheet, "A1", "F1")
-	f.SetCellStyle(summarySheet, "A1", "F1", titleStyle)
-	f.SetRowHeight(summarySheet, 1, 30)
-
-	summaryHeaders := []string{"Nama Tabel", "Jumlah Kolom", "Jumlah Baris", "Daftar Tipe Kolom", "Buka Sheet", "Keterangan"}
-	for i, h := range summaryHeaders {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 3)
-		f.SetCellValue(summarySheet, cell, h)
-		f.SetCellStyle(summarySheet, cell, cell, headerStyle)
-	}
-
 	for idx, tbl := range tables {
-		rowNum := idx + 4
-		cellName, _ := excelize.CoordinatesToCellName(1, rowNum)
-		cellCols, _ := excelize.CoordinatesToCellName(2, rowNum)
-		cellRows, _ := excelize.CoordinatesToCellName(3, rowNum)
-		cellTypes, _ := excelize.CoordinatesToCellName(4, rowNum)
-		cellLink, _ := excelize.CoordinatesToCellName(5, rowNum)
-		cellNote, _ := excelize.CoordinatesToCellName(6, rowNum)
-
-		relCount := 0
-		for _, rel := range meta.Relations {
-			if rel.TableName == tbl.Name {
-				relCount++
-			}
-		}
-		note := fmt.Sprintf("%d foreign key", relCount)
-		if mask && hasSensitive(tbl.Columns) {
-			note += " · data sensitif di-mask"
-		}
-
-		f.SetCellValue(summarySheet, cellName, tbl.Name)
-		f.SetCellValue(summarySheet, cellCols, tbl.ColumnCount)
-		f.SetCellValue(summarySheet, cellRows, tbl.RowCount)
-		f.SetCellValue(summarySheet, cellTypes, compactTypes(tbl.Columns))
-		f.SetCellValue(summarySheet, cellLink, "Buka →")
-		f.SetCellValue(summarySheet, cellNote, note)
-		_ = f.SetCellHyperLink(summarySheet, cellLink, "'"+tbl.Name+"'!A1", "Location")
-		f.SetCellStyle(summarySheet, cellLink, cellLink, linkStyle)
-	}
-	f.SetColWidth(summarySheet, "A", "A", 26)
-	f.SetColWidth(summarySheet, "B", "C", 15)
-	f.SetColWidth(summarySheet, "D", "D", 48)
-	f.SetColWidth(summarySheet, "E", "E", 12)
-	f.SetColWidth(summarySheet, "F", "F", 34)
-	f.SetPanes(summarySheet, &excelize.Panes{Freeze: true, YSplit: 3, TopLeftCell: "A4", ActivePane: "bottomLeft"})
-
-	// Sheet Relasi: daftar foreign key dengan tautan internal ke kedua sheet.
-	relSheet := "Relasi"
-	if _, err := f.NewSheet(relSheet); err != nil {
-		return nil, err
-	}
-	relHeaders := []string{"Tabel Sumber", "Kolom FK", "→", "Tabel Tujuan", "Kolom Referensi", "Constraint"}
-	for i, h := range relHeaders {
-		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-		f.SetCellValue(relSheet, cell, h)
-		f.SetCellStyle(relSheet, cell, cell, headerStyle)
-	}
-	for idx, rel := range meta.Relations {
-		rowNum := idx + 2
-		c1, _ := excelize.CoordinatesToCellName(1, rowNum)
-		c4, _ := excelize.CoordinatesToCellName(4, rowNum)
-		f.SetCellValue(relSheet, c1, rel.TableName+"."+rel.ColumnName)
-		f.SetCellValue(relSheet, c4, rel.ForeignTableName+"."+rel.ForeignColumnName)
-		cLinkSrc, _ := excelize.CoordinatesToCellName(3, rowNum)
-		f.SetCellValue(relSheet, cLinkSrc, "→")
-		c5, _ := excelize.CoordinatesToCellName(5, rowNum)
-		c6, _ := excelize.CoordinatesToCellName(6, rowNum)
-		f.SetCellValue(relSheet, c5, rel.ForeignColumnName)
-		f.SetCellValue(relSheet, c6, rel.ConstraintName)
-		_ = f.SetCellHyperLink(relSheet, c1, "'"+rel.TableName+"'!A1", "Location")
-		_ = f.SetCellHyperLink(relSheet, c4, "'"+rel.ForeignTableName+"'!A1", "Location")
-		f.SetCellStyle(relSheet, c1, c1, linkStyle)
-		f.SetCellStyle(relSheet, c4, c4, linkStyle)
-	}
-	f.SetColWidth(relSheet, "A", "A", 36)
-	f.SetColWidth(relSheet, "B", "B", 24)
-	f.SetColWidth(relSheet, "C", "C", 4)
-	f.SetColWidth(relSheet, "D", "D", 36)
-	f.SetColWidth(relSheet, "E", "F", 24)
-	f.SetPanes(relSheet, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"})
-
-	// Satu sheet per tabel.
-	for _, tbl := range tables {
-		if _, err := f.NewSheet(tbl.Name); err != nil {
+		sheet := tbl.Name
+		if idx == 0 {
+			f.SetSheetName("Sheet1", sheet)
+		} else if _, err := f.NewSheet(sheet); err != nil {
 			return nil, err
 		}
 
 		for i, col := range tbl.Columns {
-			cell, _ := excelize.CoordinatesToCellName(i+1, 1)
-			typeCell, _ := excelize.CoordinatesToCellName(i+1, 2)
-			f.SetCellValue(tbl.Name, cell, col.Name)
-			f.SetCellStyle(tbl.Name, cell, cell, headerStyle)
+			nameCell, _ := excelize.CoordinatesToCellName(i+1, 1)
+			f.SetCellValue(sheet, nameCell, col.Name)
 
 			metaParts := []string{col.DataType}
 			if !col.IsNullable {
@@ -397,14 +283,12 @@ func (s *databaseBrowserService) BuildExcel(ctx context.Context, onlyTable strin
 			}
 			if col.ForeignTable != "" {
 				metaParts = append(metaParts, "→ "+col.ForeignTable+"."+col.ForeignColumn)
-				_ = f.SetCellHyperLink(tbl.Name, cell, "'"+col.ForeignTable+"'!A1", "Location")
-				f.SetCellStyle(tbl.Name, cell, cell, linkStyle)
 			}
 			if col.Sensitive && mask {
 				metaParts = append(metaParts, "MASKED")
 			}
-			f.SetCellValue(tbl.Name, typeCell, strings.Join(metaParts, " · "))
-			f.SetCellStyle(tbl.Name, typeCell, typeCell, typeStyle)
+			typeCell, _ := excelize.CoordinatesToCellName(i+1, 2)
+			f.SetCellValue(sheet, typeCell, strings.Join(metaParts, " · "))
 		}
 
 		rows, err := s.repo.GetAllRows(ctx, tbl.Name)
@@ -412,7 +296,6 @@ func (s *databaseBrowserService) BuildExcel(ctx context.Context, onlyTable strin
 			return nil, fmt.Errorf("ambil data %s: %w", tbl.Name, err)
 		}
 		for rIdx, row := range rows {
-			excelRow := rIdx + 3
 			for cIdx, val := range row {
 				if cIdx >= len(tbl.Columns) {
 					break
@@ -420,31 +303,12 @@ func (s *databaseBrowserService) BuildExcel(ctx context.Context, onlyTable strin
 				if mask {
 					val = maskValue(columnMaskType(tbl.Name, tbl.Columns[cIdx].Name), val)
 				}
-				cell, _ := excelize.CoordinatesToCellName(cIdx+1, excelRow)
-				if err := f.SetCellValue(tbl.Name, cell, excelSafeValue(val)); err != nil {
+				cell, _ := excelize.CoordinatesToCellName(cIdx+1, rIdx+3)
+				if err := f.SetCellValue(sheet, cell, excelSafeValue(val)); err != nil {
 					return nil, err
 				}
 			}
 		}
-
-		if len(tbl.Columns) > 0 && len(rows) > 0 {
-			lastCol, _ := excelize.CoordinatesToCellName(len(tbl.Columns), 1)
-			_ = f.AutoFilter(tbl.Name, fmt.Sprintf("A1:%s%d", lastCol, len(rows)+2), nil)
-		}
-		for i, col := range tbl.Columns {
-			colName, _ := excelize.CoordinatesToCellName(i+1, 1)
-			width := len(col.Name) + len(col.DataType) + 6
-			if width < 14 {
-				width = 14
-			}
-			if width > 42 {
-				width = 42
-			}
-			f.SetColWidth(tbl.Name, colName, colName, float64(width))
-		}
-		f.SetRowHeight(tbl.Name, 1, 22)
-		f.SetRowHeight(tbl.Name, 2, 18)
-		f.SetPanes(tbl.Name, &excelize.Panes{Freeze: true, YSplit: 2, TopLeftCell: "A3", ActivePane: "bottomLeft"})
 	}
 
 	f.SetActiveSheet(0)
@@ -467,43 +331,6 @@ func excelSafeValue(v any) any {
 		return "'" + s
 	}
 	return s
-}
-
-func countColumns(tables []dto_database_browser.TableInfo) int {
-	total := 0
-	for _, t := range tables {
-		total += t.ColumnCount
-	}
-	return total
-}
-
-func countRows(tables []dto_database_browser.TableInfo) int {
-	total := 0
-	for _, t := range tables {
-		total += t.RowCount
-	}
-	return total
-}
-
-func hasSensitive(cols []dto_database_browser.ColumnInfo) bool {
-	for _, c := range cols {
-		if c.Sensitive {
-			return true
-		}
-	}
-	return false
-}
-
-func compactTypes(cols []dto_database_browser.ColumnInfo) string {
-	seen := make(map[string]bool)
-	parts := make([]string, 0)
-	for _, c := range cols {
-		if !seen[c.DataType] {
-			seen[c.DataType] = true
-			parts = append(parts, c.DataType)
-		}
-	}
-	return strings.Join(parts, ", ")
 }
 
 // ExportFilename menghasilkan nama file unduhan berdasarkan waktu saat ini.

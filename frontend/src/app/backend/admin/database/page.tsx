@@ -524,12 +524,10 @@ export default function DatabaseBrowserPage() {
           Tentang file Excel
         </div>
         <p className="mt-2 text-sm leading-relaxed text-zinc-700">
-          Satu file <strong>.xlsx</strong> berisi sheet <strong>Ringkasan</strong>, sheet{" "}
-          <strong>Relasi</strong> (daftar foreign key), dan satu sheet untuk setiap tabel.
-          Baris pertama berisi nama kolom, baris kedua berisi tipe data + batasan
-          (NOT NULL / PK / FK), lalu seluruh data tabel. Header kolom foreign key dan
-          tautan di Ringkasan/Relasi terhubung langsung ke sheet tabel tujuan lewat
-          hyperlink internal. Secara default kolom sensitif di-mask; aktifkan opsi
+          Satu file <strong>.xlsx</strong> berisi satu sheet untuk setiap tabel
+          tanpa format atau warna tambahan. Baris pertama berisi nama kolom, baris
+          kedua berisi tipe data + batasan (NOT NULL / PK / FK), lalu seluruh data
+          tabel. Secara default kolom sensitif di-mask; aktifkan opsi
           &ldquo;Data sensitif mentah&rdquo; jika memerlukan nilai asli.
         </p>
       </div>
